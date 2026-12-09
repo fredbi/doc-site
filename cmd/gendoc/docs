@@ -1,6 +1,0 @@
-# Dynamic configuration generated at build time
-
-params:
-  docsite:
-    # Build timestamp
-    buildTime: '2026-12-09T16:44:09Z'

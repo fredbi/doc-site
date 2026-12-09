@@ -17,7 +17,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
@@ -74,7 +73,7 @@ func registerFlags() *options {
 	flag.StringVar(&opts.target, "target", "", "target for generated {target}.yaml file (expects {target}-template.yaml)")
 	flag.StringVar(&opts.location, "doc-location", defaultDocs, "source doc site")
 	flag.StringSliceVar(&opts.others, "other-config", []string{}, "other config files to startup hugo")
-	flag.BoolVar(&opts.run, "run-hugo", false, "run hugo locally")
+	flag.BoolVar(&opts.run, "run", false, "run hugo locally")
 	flag.StringVar(&opts.urlPath, "url-path", "", "url path to your site, defaults to target")
 
 	flag.Parse()
@@ -90,13 +89,6 @@ func gendoc(opts *options) error {
 	otherConfigs := opts.others
 	urlPath := opts.urlPath
 	run := opts.run
-
-	// Change to the directory containing this script.
-	_, thisFile, _, _ := runtime.Caller(0) //nolint:dogsled
-	scriptDir := filepath.Dir(thisFile)
-	if err := os.Chdir(scriptDir); err != nil {
-		return fmt.Errorf("chdir: %w: %w", err, ErrGenDoc)
-	}
 
 	fmt.Printf("INFO: Preparing Hugo documentation site (using theme %s)...\n", hugoTheme)
 
@@ -211,7 +203,7 @@ func checkDocSite(location string) error {
 		return fmt.Errorf("generated docs not found at %s: %w: %w", location, err, ErrGenDoc)
 	}
 
-	fmt.Println("INFO:Creating placeholder content directory...")
+	fmt.Println("INFO: Creating placeholder content directory...")
 	_ = os.MkdirAll("content", 0o750) //nolint:mnd
 
 	return nil
@@ -234,25 +226,26 @@ func generateYAML(target string, res Result) error {
 		return fmt.Errorf("writing %s.yaml: %w: %w", target, err, ErrGenDoc)
 	}
 
-	fmt.Printf("INFO:Generated %s.yaml\n", target)
+	fmt.Printf("INFO: Generated %s.yaml\n", target)
 
 	return nil
 }
 
 func runHugo(ctx context.Context, target string, otherConfigs []string) error {
 	targetURL := fmt.Sprintf("http://localhost:1313/%s/", target)
-	fmt.Println("INFO:Starting Hugo development server...")
-	fmt.Printf("INFO:Visit: %s\n", targetURL)
+	fmt.Println("INFO: Starting Hugo development server...")
+	fmt.Printf("INFO: Visit: %s\n", targetURL)
 	fmt.Println()
 
 	var others string
 	if len(otherConfigs) > 0 {
-		others = fmt.Sprintf(",%v", others)
+		others = fmt.Sprintf(",%s", strings.Join(otherConfigs, ","))
 	}
 
 	// Start Hugo server with both configs.
-	cmd := exec.CommandContext(ctx, "hugo", "server",
-		"--config", "hugo.yaml"+target+".yaml"+others,
+	args := []string{
+		"server",
+		"--config", "hugo.yaml," + target + ".yaml" + others,
 		"--buildDrafts",
 		"--disableFastRender",
 		"--navigateToChanged",
@@ -262,7 +255,10 @@ func runHugo(ctx context.Context, target string, otherConfigs []string) error {
 		"--appendPort=false",
 		"--logLevel", "info",
 		"--cleanDestinationDir",
-	)
+	}
+	fmt.Printf("INFO: running hugo:\nhugo %s\n", strings.Join(args, " "))
+
+	cmd := exec.CommandContext(ctx, "hugo", args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Stdin = os.Stdin
